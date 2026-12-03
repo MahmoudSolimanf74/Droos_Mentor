@@ -124,8 +124,9 @@ class GradesRepositoryImpl implements GradesRepository {
       try {
         inserted = await client.from('grades').insert(payload).select().single();
       } catch (e) {
-        // If failed due to teacher_id column not existing in grades table, retry without it
-        if (payload.containsKey('teacher_id')) {
+        // Retry without teacher_id only if the database schema lacks the teacher_id column
+        final msg = e.toString().toLowerCase();
+        if (payload.containsKey('teacher_id') && msg.contains('teacher_id')) {
           payload.remove('teacher_id');
           inserted = await client.from('grades').insert(payload).select().single();
         } else {

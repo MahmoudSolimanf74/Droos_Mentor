@@ -24,6 +24,13 @@ create policy "Teachers can update their own record"
     on public.teachers for update
     using (profile_id = auth.uid());
 
+-- 2b. Grades Table Policies (Allow authenticated students to look up groups by code)
+drop policy if exists "Authenticated users can read grades" on public.grades;
+create policy "Authenticated users can read grades"
+    on public.grades for select
+    to authenticated
+    using (true);
+
 -- 3. Students Table Policies (Allows teachers to delete / manage students in their groups)
 drop policy if exists "Teachers manage their assigned students" on public.students;
 drop policy if exists "Teachers can manage students" on public.students;
