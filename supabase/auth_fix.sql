@@ -72,6 +72,40 @@ create policy "Students can view own record"
         or (exists (select 1 from public.profiles where profiles.id = auth.uid() and profiles.phone is not null and profiles.phone = students.phone))
     );
 
+-- Allow students to insert/update their own enrollment record when joining via group code
+do $$
+declare
+    has_user_id boolean;
+    has_profile_id boolean;
+    own_cond text;
+begin
+    select exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'students' and column_name = 'user_id'
+    ) into has_user_id;
+
+    select exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public' and table_name = 'students' and column_name = 'profile_id'
+    ) into has_profile_id;
+
+    if has_user_id and has_profile_id then
+        own_cond := '(auth.uid() = user_id or auth.uid() = profile_id)';
+    elsif has_user_id then
+        own_cond := '(auth.uid() = user_id)';
+    elsif has_profile_id then
+        own_cond := '(auth.uid() = profile_id)';
+    else
+        own_cond := 'auth.role() = ''authenticated''';
+    end if;
+
+    execute 'drop policy if exists "Students can insert own enrollment" on public.students';
+    execute 'create policy "Students can insert own enrollment" on public.students for insert to authenticated with check (' || own_cond || ')';
+
+    execute 'drop policy if exists "Students can update own record" on public.students';
+    execute 'create policy "Students can update own record" on public.students for update to authenticated using (' || own_cond || ') with check (' || own_cond || ')';
+end $$;
+
 -- 4. Delete policies on child records (Attendance, Homework, Exams)
 drop policy if exists "Teachers can delete student attendance" on public.attendance_records;
 create policy "Teachers can delete student attendance"
